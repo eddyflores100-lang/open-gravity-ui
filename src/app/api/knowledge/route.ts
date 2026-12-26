@@ -1,7 +1,11 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
+import { requireApiKey } from '@/lib/api-auth';
 import { saveKnowledge, searchKnowledge, getAllKnowledge, deleteKnowledge, updateKnowledge } from '@/lib/tools';
 
 export async function GET(req: NextRequest) {
+    const denied = requireApiKey(req);
+    if (denied) return denied;
     try {
         const query = req.nextUrl.searchParams.get('q');
         if (query) {
@@ -10,12 +14,14 @@ export async function GET(req: NextRequest) {
         }
         const items = await getAllKnowledge();
         return NextResponse.json({ items });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
 export async function POST(req: NextRequest) {
+    const denied = requireApiKey(req);
+    if (denied) return denied;
     try {
         const body = await req.json();
         const entry = await saveKnowledge({
@@ -26,29 +32,33 @@ export async function POST(req: NextRequest) {
             importance: body.importance || 'medium'
         });
         return NextResponse.json(entry);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
 export async function DELETE(req: NextRequest) {
+    const denied = requireApiKey(req);
+    if (denied) return denied;
     try {
         const id = req.nextUrl.searchParams.get('id');
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         await deleteKnowledge(id);
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
 export async function PUT(req: NextRequest) {
+    const denied = requireApiKey(req);
+    if (denied) return denied;
     try {
         const body = await req.json();
         if (!body.id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         await updateKnowledge(body.id, body);
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }

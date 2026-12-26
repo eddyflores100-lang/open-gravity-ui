@@ -1,21 +1,29 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { parseStoredChat, type ChatMsg } from '@/lib/chat_history';
 import { Terminal, Brain, HardDrive, Target, Layers2, Menu, Activity, VolumeX, Trash2, Maximize2, Layers, ArrowRight, X, Mic, Clock, Lock, Sparkles, Shield, Database, RefreshCw, Zap, Radio, Globe, Paperclip } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // ─── TYPES ──────────────────────────────────────────────────────────────────
-interface ChatMsg { 
-  role: 'system' | 'assistant' | 'user' | 'tool'; 
-  content: string; 
-  status?: string; 
-  hasCode?: boolean;
-  image?: string; 
-  engine?: string;
-  iterations?: number;
-  criticScore?: number;
-  timestamp: Date;
+interface SpeechRecognitionResultEvent {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
 }
+interface BrowserSpeechRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  start(): void;
+  stop(): void;
+}
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: new () => BrowserSpeechRecognition;
+  webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+};
 
 interface LeadStatus {
   active: boolean;
@@ -31,6 +39,19 @@ const MARKETPLACE_SKILLS = [
   { name: "Vortex Memory Hub", desc: "Indexación semántica de documentos locales y nube", uri: "mcp://vortex", icon: Database, capabilities: ["memory", "vector"] },
   { name: "Auto-DevOps Bot", desc: "Despliegue automático a Vercel, Supabase y Render", uri: "mcp://deploy", icon: Zap, capabilities: ["deploy", "ci-cd"] },
 ];
+
+const NavButton = ({ id, label, icon: Icon, active, onSelect }: { id: string; label: string; icon: LucideIcon; active: boolean; onSelect: (id: string) => void }) => {
+    return (
+      <button
+        onClick={() => onSelect(id)}
+        className={`relative w-full flex items-center gap-4 px-6 py-4 rounded-3xl transition-all duration-500 overflow-hidden group ${active ? 'bg-gladiator-green text-black shadow-neon scale-105 z-10' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
+      >
+        <Icon size={22} className={active ? 'text-black' : 'group-hover:text-gladiator-green transition-colors'} />
+        <span className="text-[11px] font-black uppercase tracking-[0.3em]">{label}</span>
+        {active && <motion.div layoutId="nav-glow" className="absolute inset-0 bg-white/20 -z-10" />}
+      </button>
+    );
+  };
 
 export default function SuperFunctionalDashboard() {
   const [activeTab, setActiveTab] = useState('nexus');
@@ -64,8 +85,8 @@ export default function SuperFunctionalDashboard() {
   });
 
   const [isListening, setIsListening] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const [inputValue, setInputValue] = useState('');
 
   const [attachments, setAttachments] = useState<{name: string, url: string, type: string}[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -123,7 +144,8 @@ export default function SuperFunctionalDashboard() {
 
   // ─── STT LOGIC (Voice to Text) ──────────────────────────────────────────────
   useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const speechWindow: SpeechRecognitionWindow = window;
+    const SpeechRecognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
@@ -132,18 +154,21 @@ export default function SuperFunctionalDashboard() {
 
       recognition.onstart = () => setIsListening(true);
       recognition.onend = () => setIsListening(false);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event) => {
         const transcript = Array.from(event.results)
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .map((result: any) => result[0])
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .map((result: any) => result.transcript)
+          .map(result => result[0]?.transcript ?? '')
           .join('');
         setInputValue(transcript);
       };
 
       recognitionRef.current = recognition;
+      return () => {
+        recognition.onstart = null;
+        recognition.onend = null;
+        recognition.onresult = null;
+        recognition.stop();
+        recognitionRef.current = null;
+      };
     }
   }, []);
 
@@ -166,20 +191,26 @@ export default function SuperFunctionalDashboard() {
 
   // ─── INITIALIZATION ────────────────────────────────────────────────────────
   useEffect(() => {
-    const saved = localStorage.getItem('og_v10_chat');
-    if (saved) {
-      const parsed = JSON.parse(saved).map((m: any) => ({ ...m, timestamp: new Date(m.timestamp) }));
-      setMessages(parsed);
-    } else {
-      setMessages([
+    const frame = window.requestAnimationFrame(() => {
+      let restored: ChatMsg[] | null = null;
+      try {
+        restored = parseStoredChat(localStorage.getItem('og_v10_chat'));
+      } catch {
+        // Storage can be unavailable under browser privacy settings.
+      }
+      if (restored !== null) {
+        setMessages(restored);
+      } else {
+        setMessages([
         { 
           role: 'assistant', 
           content: "# ALICE AI — SISTEMA OPERATIVO v10.1\n\nNivel de acceso: **ADMINISTRADOR_SISTEMATICO**.\n\nHola, soy **Alice**. He activado mi núcleo de inteligencia **AEGIS-V10**. Estoy lista para procesar tus comandos, extraer leads o construir interfaces tácticas. ¿Qué protocolo iniciamos hoy?",
           timestamp: new Date(),
           engine: "ALICE-v10:llama-3.3-70b"
         }
-      ]);
-    }
+        ]);
+      }
+    });
 
     // Pseudo-realtime CPU update
     const interval = setInterval(() => {
@@ -189,7 +220,10 @@ export default function SuperFunctionalDashboard() {
         tokenUsage: prev.tokenUsage + Math.floor(Math.random() * 5)
       }));
     }, 3000);
-    return () => clearInterval(interval);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      clearInterval(interval);
+    };
   }, []);
 
   useEffect(() => {
@@ -200,7 +234,6 @@ export default function SuperFunctionalDashboard() {
   }, [messages]);
 
   // ─── CHAT LOGIC ───────────────────────────────────────────────────────────
-  const [inputValue, setInputValue] = useState('');
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -375,21 +408,6 @@ export default function SuperFunctionalDashboard() {
     }
   };
 
-  // ─── UI COMPONENTS ──────────────────────────────────────────────────────────
-  const NavButton = ({ id, label, icon: Icon }: { id: string, label: string, icon: any }) => {
-    const active = activeTab === id;
-    return (
-      <button 
-        onClick={() => setActiveTab(id)}
-        className={`relative w-full flex items-center gap-4 px-6 py-4 rounded-3xl transition-all duration-500 overflow-hidden group ${active ? 'bg-gladiator-green text-black shadow-neon scale-105 z-10' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
-      >
-        <Icon size={22} className={active ? 'text-black' : 'group-hover:text-gladiator-green transition-colors'} />
-        <span className="text-[11px] font-black uppercase tracking-[0.3em]">{label}</span>
-        {active && <motion.div layoutId="nav-glow" className="absolute inset-0 bg-white/20 -z-10" />}
-      </button>
-    );
-  };
-
   return (
     <div className="flex h-screen w-full bg-[#050508] text-gray-200 overflow-hidden font-sans selection:bg-gladiator-green selection:text-black">
       <audio ref={audioRef} className="hidden" />
@@ -415,11 +433,11 @@ export default function SuperFunctionalDashboard() {
         </div>
 
         <nav className="flex-1 px-4 space-y-2">
-           <NavButton id="nexus" label="NEXUS" icon={Terminal} />
-           <NavButton id="intelligence" label="NEURAL" icon={Brain} />
-           <NavButton id="vortex" label="VORTEX" icon={HardDrive} />
-           <NavButton id="sniper" label="SNIPER" icon={Target} />
-           <NavButton id="nexus-engine" label="SKILLS" icon={Layers2} />
+           <NavButton id="nexus" label="NEXUS" icon={Terminal} active={activeTab === "nexus"} onSelect={setActiveTab} />
+           <NavButton id="intelligence" label="NEURAL" icon={Brain} active={activeTab === "intelligence"} onSelect={setActiveTab} />
+           <NavButton id="vortex" label="VORTEX" icon={HardDrive} active={activeTab === "vortex"} onSelect={setActiveTab} />
+           <NavButton id="sniper" label="SNIPER" icon={Target} active={activeTab === "sniper"} onSelect={setActiveTab} />
+           <NavButton id="nexus-engine" label="SKILLS" icon={Layers2} active={activeTab === "nexus-engine"} onSelect={setActiveTab} />
         </nav>
 
         <div className="p-6 border-t border-white/5 space-y-4">

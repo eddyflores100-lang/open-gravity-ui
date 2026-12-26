@@ -1,3 +1,4 @@
+import { getErrorMessage, isErrorNamed } from "@/lib/error_utils";
 /**
  * OpenGravity v10 — Stateless MCP HTTP Adapter (Vercel Optimized)
  */
@@ -38,15 +39,15 @@ export async function callMCPTool(
         });
 
         if (!res.ok) throw new Error(`MCP error: ${res.status}`);
-        const data: any = await res.json();
+        const data: { result?: unknown } = await res.json();
         return typeof data.result === "string"
             ? data.result
-            : JSON.stringify(data.result);
-    } catch (err: any) {
-        if (err.name === "AbortError") {
+            : JSON.stringify(data.result) ?? "";
+    } catch (err) {
+        if (isErrorNamed(err, "AbortError")) {
             return `[MCP Timeout] El servidor ${server.id} tardó demasiado. Reintentando en el próximo turno.`;
         }
-        return `[MCP Error] ${err.message}`;
+        return `[MCP Error] ${getErrorMessage(err)}`;
     } finally {
         clearTimeout(timeout);
     }
@@ -65,8 +66,8 @@ export async function getMCPTools(server: MCPServer): Promise<MCPTool[]> {
                 ? { Authorization: `Bearer ${server.apiKey}` }
                 : {},
         });
-        const data: any = await res.json();
-        const tools: MCPTool[] = data.tools ?? [];
+        const data: { tools?: MCPTool[] } = await res.json();
+        const tools: MCPTool[] = Array.isArray(data.tools) ? data.tools : [];
         toolsCache.set(server.id, { tools, ts: Date.now() });
         return tools;
     } catch {

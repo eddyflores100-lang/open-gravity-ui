@@ -4,12 +4,12 @@ import { CF_MODELS } from './sub_agents';
 export interface Message {
     role: 'user' | 'assistant' | 'system';
     content: string;
-    timestamp: any;
+    timestamp: string | number | Date;
 }
 
 export async function addMessage(role: 'user' | 'assistant' | 'system', content: string) {
     try {
-        await db.collection('messages').add({
+        await db.collection<Message>('messages').add({
             role,
             content,
             timestamp: new Date()
@@ -27,7 +27,7 @@ async function triggerCompaction() {
     if (isCompacting) return;
     try {
         isCompacting = true;
-        const snap = await db.collection('messages').get(); // Get ALL messages from mock
+        const snap = await db.collection<Message>('messages').get(); // Get ALL messages from mock
 
         if (snap.size <= 15) {
             isCompacting = false;
@@ -36,18 +36,20 @@ async function triggerCompaction() {
 
         console.log(`[Memory] Starting compaction of ${snap.size} messages...`);
         // Sort chronologically (oldest first)
-        const allDocs = [...snap.docs].sort((a: any, b: any) => {
-            const dateA = a.data().timestamp ? new Date(a.data().timestamp).getTime() : 0;
-            const dateB = b.data().timestamp ? new Date(b.data().timestamp).getTime() : 0;
+        const allDocs = [...snap.docs].sort((a, b) => {
+            const stampA = a.data()?.timestamp;
+            const dateA = stampA ? new Date(stampA).getTime() : 0;
+            const stampB = b.data()?.timestamp;
+            const dateB = stampB ? new Date(stampB).getTime() : 0;
             return dateA - dateB;
         });
 
         // We keep the last 5 messages, compress the rest + previous summaries
         const docsToCompress = allDocs.slice(0, allDocs.length - 5);
-        const textToCompress = docsToCompress.map(d => `${d.data().role.toUpperCase()}: ${d.data().content}`).join('\n');
+        const textToCompress = docsToCompress.map(d => d.data()).filter((m): m is Message => m !== null).map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
 
         // Fetch previous summary if exists
-        const sumSnap = await db.collection('memory_summaries').doc('global').get();
+        const sumSnap = await db.collection<{ content: string }>('memory_summaries').doc('global').get();
         let prevSummary = '';
         if (sumSnap.exists) {
             prevSummary = sumSnap.data()?.content || '';
@@ -66,11 +68,11 @@ ${textToCompress}`;
         const summary = await callSummarizer(prompt);
         if (summary) {
             // Guardar el nuevo resumen comprimido
-            await db.collection('memory_summaries').doc('global').set({ content: summary, updated: new Date() });
+            await db.collection<{ content: string }>('memory_summaries').doc('global').set({ content: summary, updated: new Date() });
 
             // Borrar los mensajes crudos comprimidos
             for (const doc of docsToCompress) {
-                await db.collection('messages').doc(doc.id).delete();
+                await db.collection<Message>('messages').doc(doc.id).delete();
             }
             console.log('[Memory] Compaction successful, messages archived.');
         }
@@ -110,11 +112,11 @@ async function callSummarizer(prompt: string): Promise<string> {
     return "Error generando resumen.";
 }
 
-export async function getHistory(limit: number = 8): Promise<any[]> {
+export async function getHistory(limit: number = 8): Promise<Pick<Message, "role" | "content">[]> {
     try {
         // Enviar el resumen compactado primero y luego los ultimos N mensajes literales
-        const messages: any[] = [];
-        const sumSnap = await db.collection('memory_summaries').doc('global').get();
+        const messages: Pick<Message, "role" | "content">[] = [];
+        const sumSnap = await db.collection<{ content: string }>('memory_summaries').doc('global').get();
         if (sumSnap.exists && sumSnap.data()?.content) {
             messages.push({
                 role: 'system',
@@ -122,19 +124,18 @@ export async function getHistory(limit: number = 8): Promise<any[]> {
             });
         }
 
-        const snap = await db.collection('messages').get();
+        const snap = await db.collection<Message>('messages').get();
         const allDocs = [...snap.docs];
         // Sort chronologically newest first
-        allDocs.sort((a: any, b: any) => {
-            const dateA = a.data().timestamp ? new Date(a.data().timestamp).getTime() : 0;
-            const dateB = b.data().timestamp ? new Date(b.data().timestamp).getTime() : 0;
+        allDocs.sort((a, b) => {
+            const stampA = a.data()?.timestamp;
+            const dateA = stampA ? new Date(stampA).getTime() : 0;
+            const stampB = b.data()?.timestamp;
+            const dateB = stampB ? new Date(stampB).getTime() : 0;
             return dateB - dateA; // Descending
         });
 
-        const crudos = allDocs.slice(0, limit).reverse().map((docItem: any) => ({
-            role: docItem.data().role,
-            content: docItem.data().content
-        }));
+        const crudos = allDocs.slice(0, limit).reverse().map((docItem) => docItem.data()).filter((m): m is Message => m !== null).map(m => ({ role: m.role, content: m.content }));
 
         return messages.concat(crudos);
     } catch (error) {
@@ -145,8 +146,8 @@ export async function getHistory(limit: number = 8): Promise<any[]> {
 
 export async function clearHistory() {
     // In-memory/Local JSON way
-    const snap = await db.collection('messages').get();
+    const snap = await db.collection<Message>('messages').get();
     for (const doc of snap.docs) {
-        await db.collection('messages').doc(doc.id).delete();
+        await db.collection<Message>('messages').doc(doc.id).delete();
     }
 }

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   }
 
   // ── 3. Fetch job from Redis (FIXED: properly awaited) ─────────────────────
-  let job: any;
+  let job: Awaited<ReturnType<typeof getJob>>;
   try {
     job = await getJob(jobId);
   } catch (err) {
@@ -52,8 +52,8 @@ export async function GET(req: NextRequest) {
     jobId,
     status: job.status,
     ...(job.status === "completed" && {
-      quantPayload: job.data?.quantPayload ?? null,
-      narrativePayload: job.data?.narrativePayload ?? job.data ?? null,
+      quantPayload: job.data && "quantPayload" in job.data ? job.data.quantPayload ?? null : null,
+      narrativePayload: job.data && "narrativePayload" in job.data ? job.data.narrativePayload ?? job.data : job.data ?? null,
     }),
     ...(job.status === "failed" && {
       error: job.error ?? "Simulation failed",

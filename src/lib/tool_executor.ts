@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 /**
  * OpenGravity v10 — Tool Executor (Fixed)
  *
@@ -94,7 +95,7 @@ export async function executePendingTools(
     }
 
     let result = text;
-    let allOutputs: string[] = [];
+    const allOutputs: string[] = [];
 
     // Ejecutar herramientas en secuencia (no en paralelo — el output de una puede afectar la siguiente)
     for (const call of calls) {
@@ -126,7 +127,8 @@ async function dispatchTool(call: ToolCall, ctx: { userId: string }): Promise<st
                 return await scrapeUrl(call.args.input || call.args.url || '');
 
             case "SAVE_FILE":
-                return await (saveFile as any)(call.args.path, call.args.name, call.args.content);
+                await saveFile(call.args.path, call.args.name, call.args.content);
+                return `Archivo guardado: ${call.args.name}`;
 
             case "REMEMBER":
                 return await rememberFact(call.args.input || '', ctx.userId);
@@ -143,8 +145,8 @@ async function dispatchTool(call: ToolCall, ctx: { userId: string }): Promise<st
             default:
                 return `[Tool ${call.tool} no implementada]`;
         }
-    } catch (err: any) {
-        return `[Error en ${call.tool}]: ${err.message}`;
+    } catch (err) {
+        return `[Error en ${call.tool}]: ${getErrorMessage(err)}`;
     }
 }
 
@@ -171,14 +173,14 @@ async function webSearch(query: string): Promise<string> {
             }
         );
         if (!res.ok) throw new Error(`Brave API error: ${res.status}`);
-        const data = await res.json() as any;
+        const data: { web?: { results?: { title: string; description: string; url: string }[] } } = await res.json();
         const results = data.web?.results?.slice(0, 4) || [];
         if (results.length === 0) return "Sin resultados para: " + query;
-        return results.map((r: any, i: number) =>
+        return results.map((r, i) =>
             `${i + 1}. **${r.title}**\n   ${r.description}\n   ${r.url}`
         ).join('\n\n');
-    } catch (err: any) {
-        return `Error en búsqueda: ${err.message}`;
+    } catch (err) {
+        return `Error en búsqueda: ${getErrorMessage(err)}`;
     }
 }
 
@@ -211,8 +213,8 @@ async function scrapeUrl(url: string): Promise<string> {
         const text = await res.text();
         // Limitar a 2500 chars para no saturar el contexto
         return text.substring(0, 2500) + (text.length > 2500 ? '\n\n[...contenido truncado]' : '');
-    } catch (err: any) {
-        return `Error al scrape: ${err.message}`;
+    } catch (err) {
+        return `Error al scrape: ${getErrorMessage(err)}`;
     }
 }
 
@@ -235,24 +237,24 @@ async function createSkill(description: string, userId: string): Promise<string>
 async function readFile(filePath: string): Promise<string> {
     // Solo permitir leer desde el directorio de datos del proyecto
     try {
-        const path = require('path');
-        const fs = require('fs');
+        const path = await import('node:path');
+        const fs = await import('node:fs');
         const safePath = path.join(process.cwd(), 'data', path.basename(filePath));
         if (!fs.existsSync(safePath)) return `Archivo no encontrado: ${filePath}`;
         return fs.readFileSync(safePath, 'utf-8').substring(0, 3000);
-    } catch (err: any) {
-        return `Error leyendo archivo: ${err.message}`;
+    } catch (err) {
+        return `Error leyendo archivo: ${getErrorMessage(err)}`;
     }
 }
 
 async function runPython(scriptPath: string): Promise<string> {
     try {
-        const { exec } = require('child_process');
-        const path = require('path');
+        const { execFile } = await import('node:child_process');
+        const path = await import('node:path');
         const fullPath = path.join(process.cwd(), scriptPath);
 
         return new Promise((resolve) => {
-            exec(`python "${fullPath}"`, (error: any, stdout: string, stderr: string) => {
+            execFile("python", [fullPath], (error, stdout, stderr) => {
                 if (error) {
                     resolve(`[Python Error]: ${error.message}\n${stderr}`);
                 } else {
@@ -260,8 +262,8 @@ async function runPython(scriptPath: string): Promise<string> {
                 }
             });
         });
-    } catch (err: any) {
-        return `Error iniciando Python: ${err.message}`;
+    } catch (err) {
+        return `Error iniciando Python: ${getErrorMessage(err)}`;
     }
 }
 

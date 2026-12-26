@@ -1,4 +1,5 @@
-import { runDeepResearch, DeepResearchResult } from './skill_executor';
+import { getErrorMessage } from "@/lib/error_utils";
+import { runDeepResearch, DeepResearchResult, ResearchResult } from './skill_executor';
 import { generateMarketPersonas, MarketPersonas } from './persona_generator';
 import { runMonteCarlo, SimulationResult } from './simulation_runner';
 import { synthesizePrediction, FinalPredictionReport } from './prediction_synthesizer';
@@ -91,18 +92,19 @@ export async function runPredictionCycle(businessProposal: string, jobId: string
         };
 
         return { success: true, proposal: businessProposal, report, quantPayload, metrics };
-    } catch (e: any) {
-        return { success: false, proposal: businessProposal, error: e.message, metrics };
+    } catch (e) {
+        return { success: false, proposal: businessProposal, error: getErrorMessage(e), metrics };
     }
 }
 
 // ─── FALLBACKS ──────────────────────────────────────────────────────────────
 
 function generateResearchFallback(q: string): DeepResearchResult {
+    const emptyResult = (): ResearchResult => ({ query: q, sources: [], synthesis: "Error en Research.", searchTime: 0,
+        metrics: { confidenceScore: 0, uniqueDomainsCount: 0, totalSources: 0 } });
     return {
         topic: q, context: "", globalConfidenceScore: 20, isCachedResult: false, totalSearchTime: 0,
-        overview: { synthesis: "Error en Research.", metrics: { confidenceScore: 0 } } as any,
-        trends: {} as any, keyPlayers: {} as any, dataMetrics: {} as any, challenges: {} as any, rawSynthesis: "FALLBACK"
+        overview: emptyResult(), trends: emptyResult(), keyPlayers: emptyResult(), dataMetrics: emptyResult(), challenges: emptyResult(), rawSynthesis: "FALLBACK"
     };
 }
 
@@ -135,7 +137,7 @@ function generateSimulationFallback(jobId: string, p: MarketPersonas): Simulatio
  * Builds the payload for a streaming chat response.
  * Used by /api/chat/route.ts
  */
-export async function buildStreamPayload(messages: any[]) {
+export async function buildStreamPayload(messages: { role: string; content: string }[]) {
     const apiKey = process.env.DEEPSEEK_API_KEY;
     const apiUrl = 'https://api.deepseek.com/chat/completions';
     
@@ -177,8 +179,10 @@ export async function processAiMessage(text: string) {
                 temperature: 0.7,
             }),
         });
-        const data = await res.json() as any;
-        return { reply: data.choices[0].message.content };
+        const data: { choices?: { message?: { content?: string } }[] } = await res.json();
+        const reply = data.choices?.[0]?.message?.content;
+        if (typeof reply !== "string") throw new Error("Invalid chat response");
+        return { reply };
     } catch (e) {
         return { reply: "Lo siento, tuve un error procesando tu mensaje." };
     }

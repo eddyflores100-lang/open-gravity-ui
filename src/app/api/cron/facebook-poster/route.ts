@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
 import { db as storageDb } from '@/lib/storage';
 import { initializeApp, getApps, getApp } from 'firebase/app';
@@ -8,7 +9,7 @@ export const revalidate = 0;
 
 // Configuración Pública Directa de la tienda del usuario (Dropea-Shop)
 const firebaseConfig = {
-    apiKey: "AIzaSyB5qrb1ACyntWiuNes8965FEAJK2_zyDBk",
+    apiKey: process.env.DROPEA_FIREBASE_API_KEY,
     authDomain: "dropea-shop-2026.firebaseapp.com",
     projectId: "dropea-shop-2026",
     storageBucket: "dropea-shop-2026.firebasestorage.app",
@@ -17,8 +18,11 @@ const firebaseConfig = {
 };
 
 // Singleton para no inicializar Firebase 2 veces en Vercel
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const fbDb = getFirestore(app);
+type Product = { id: string; url?: string; image_url?: string; image?: string; photo?: string; name?: string; nombre?: string; title?: string; price?: number | string; precio?: number | string; description?: string; descripcion?: string };
+function getProductDb() {
+    if (!firebaseConfig.apiKey) return null;
+    return getFirestore(!getApps().length ? initializeApp(firebaseConfig) : getApp());
+}
 
 export async function GET(req: NextRequest) {
     try {
@@ -37,12 +41,14 @@ export async function GET(req: NextRequest) {
         }
 
         // 3. Conectarse DIRECTO a Firebase (ignorando Hostinger) y extraer productos
+        const fbDb = getProductDb();
+        if (!fbDb) return NextResponse.json({ error: "DROPEA_FIREBASE_API_KEY is not configured" }, { status: 503 });
         const productsCol = collection(fbDb, "products");
         const productSnapshot = await getDocs(productsCol);
 
-        const products = productSnapshot.docs.map(doc => ({
+        const products: Product[] = productSnapshot.docs.map(doc => ({
             id: doc.id,
-            ...(doc.data() as any)
+            ...(doc.data() as Omit<Product, "id">)
         }));
 
         if (products.length === 0) {
@@ -50,8 +56,8 @@ export async function GET(req: NextRequest) {
         }
 
         // 4. Filtrar para no repetir
-        const publishedSnap = await storageDb.collection('cron_jobs').get();
-        const publishedIds = publishedSnap.docs.map(doc => (doc.data() as any).productId);
+        const publishedSnap = await storageDb.collection<{ productId?: string }>('cron_jobs').get();
+        const publishedIds = publishedSnap.docs.map(doc => doc.data()?.productId);
 
         const availableProducts = products.filter(p => !publishedIds.includes(p.id));
         let selectedProduct = availableProducts[0];
@@ -131,8 +137,8 @@ Instrucciones:
             copy: generatedCopy
         });
 
-    } catch (e: any) {
+    } catch (e) {
         console.error('CRON_FB_ERROR:', e);
-        return NextResponse.json({ error: e.message || 'Fatal Error Posting' }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(e, 'Fatal Error Posting') }, { status: 500 });
     }
 }

@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 /**
  * OpenGravity — Industrial Prediction Synthesizer v3.0 (Monte Carlo V3 Integration)
  * 
@@ -91,8 +92,8 @@ export async function synthesizePrediction(
                     confidenceLevel: research.globalConfidenceScore / 100
                 }
             };
-        } catch (error: any) {
-            console.error(`[Synthesizer V3] Fallo en intento ${attempt}: ${error.message}`);
+        } catch (error) {
+            console.error(`[Synthesizer V3] Fallo en intento ${attempt}: ${getErrorMessage(error)}`);
             if (attempt === MAX_RETRIES) break;
             await new Promise(r => setTimeout(r, 1000));
         }
@@ -123,8 +124,9 @@ async function enforceLLMCall(systemPrompt: string, userPrompt: string): Promise
     });
 
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json() as any;
-    return data.choices[0].message.content || '';
+    const data: { choices?: { message?: { content?: string } }[] } = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    return typeof content === "string" ? content : "";
 }
 
 function extractAndValidateJSON(rawString: string): Omit<FinalPredictionReport, 'synthesizerMetadata'> {
@@ -135,7 +137,7 @@ function extractAndValidateJSON(rawString: string): Omit<FinalPredictionReport, 
 
     try {
         return JSON.parse(cleanStr);
-    } catch (e: any) {
+    } catch (e) {
         throw new Error("JSON_PARSE_ERROR");
     }
 }

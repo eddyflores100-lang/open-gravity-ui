@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
 import { exec } from 'child_process';
 import { promisify } from 'util';
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
             summary: stdout.split('\n').slice(-3).join(' ') // Últimas líneas del log
         });
 
-    } catch (e: any) {
+    } catch (e) {
         console.error('CRON_SNIPER_ERROR:', e);
 
         // Registrar error
@@ -59,10 +60,10 @@ export async function GET(req: NextRequest) {
             name: 'Lead Sniper LLC/Software',
             type: 'lead_scraping',
             status: 'failed',
-            error: e.message,
+            error: getErrorMessage(e),
             timestamp: new Date()
         });
 
-        return NextResponse.json({ error: e.message || 'Fatal Error Scraping' }, { status: 500 });
+        return NextResponse.json({ error: getErrorMessage(e, 'Fatal Error Scraping') }, { status: 500 });
     }
 }

@@ -40,7 +40,7 @@ export class KnowledgeGraph {
 
   static async searchRelated(nodeId: string): Promise<Node[]> {
     const snap = await db.collection('knowledge').get();
-    const items = snap.docs.map((d: any) => d.data());
+    const items = snap.docs.map((d) => d.data()).filter((i): i is Record<string, unknown> => i !== null);
 
     // Buscar relaciones donde este nodo participe
     const relations = items.filter((i: Record<string, unknown>) => i.isRelation && (i.from === nodeId || i.to === nodeId));
