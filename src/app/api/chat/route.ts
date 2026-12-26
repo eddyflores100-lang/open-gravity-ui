@@ -10,8 +10,8 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
 
     try {
-        const body = await req.json();
-        const messages = body?.messages;
+        const payload = await req.json();
+        const messages = payload?.messages;
         if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) {
             return NextResponse.json({ error: "Invalid message list" }, { status: 400 });
         }
