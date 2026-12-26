@@ -31,8 +31,9 @@ export const MasterPipeline = {
     // The existing orchestrator returns { report, quantPayload }.
     // The new job_queue stores the full report as `data`.
     // We merge both payloads into a single FinalPredictionReport-compatible object.
-    const report = result.report as any;
-    const quant = result.quantPayload as any;
+    const report = result.report;
+    if (!report) throw new Error("Pipeline did not return a report");
+    const quant = result.quantPayload;
 
     return {
       ...report,

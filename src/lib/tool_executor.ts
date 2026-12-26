@@ -127,7 +127,8 @@ async function dispatchTool(call: ToolCall, ctx: { userId: string }): Promise<st
                 return await scrapeUrl(call.args.input || call.args.url || '');
 
             case "SAVE_FILE":
-                return await (saveFile as any)(call.args.path, call.args.name, call.args.content);
+                await saveFile(call.args.path, call.args.name, call.args.content);
+                return `Archivo guardado: ${call.args.name}`;
 
             case "REMEMBER":
                 return await rememberFact(call.args.input || '', ctx.userId);
@@ -172,10 +173,10 @@ async function webSearch(query: string): Promise<string> {
             }
         );
         if (!res.ok) throw new Error(`Brave API error: ${res.status}`);
-        const data = await res.json() as any;
+        const data: { web?: { results?: { title: string; description: string; url: string }[] } } = await res.json();
         const results = data.web?.results?.slice(0, 4) || [];
         if (results.length === 0) return "Sin resultados para: " + query;
-        return results.map((r: any, i: number) =>
+        return results.map((r, i) =>
             `${i + 1}. **${r.title}**\n   ${r.description}\n   ${r.url}`
         ).join('\n\n');
     } catch (err) {

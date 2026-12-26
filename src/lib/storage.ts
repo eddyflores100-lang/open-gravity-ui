@@ -72,14 +72,14 @@ export async function listFiles(folder: string): Promise<string[]> {
 
 // ─── Compatibility Layer (db.collection API) ─────────────────────────────────
 
-export class Collection {
+export class Collection<T extends object = Record<string, unknown>> {
     private colName: string;
 
     constructor(name: string) {
         this.colName = name;
     }
 
-    async add(data: any) {
+    async add(data: object) {
         const id = `rec_${Date.now()}_${Math.random().toString(36).substring(7)}`;
         await this.doc(id).set(data);
         return { id };
@@ -88,7 +88,7 @@ export class Collection {
     async get() {
         const filenames = await listFiles(this.colName);
         const docs = await Promise.all(filenames.map(async (id) => {
-            const content = await loadFile<any>(this.colName, id);
+            const content = await loadFile<T>(this.colName, id);
             return {
                 id,
                 exists: !!content,
@@ -104,19 +104,19 @@ export class Collection {
     doc(id: string) {
         return {
             get: async () => {
-                const data = await loadFile<any>(this.colName, id);
+                const data = await loadFile<T>(this.colName, id);
                 return { exists: !!data, data: () => data };
             },
             delete: async () => {
                 await deleteFile(this.colName, id);
             },
-            update: async (updates: any) => {
-                const existing: any = await loadFile(this.colName, id);
+            update: async (updates: object) => {
+                const existing = await loadFile<T>(this.colName, id);
                 if (existing) {
                     await saveFile(this.colName, id, { ...existing, ...updates });
                 }
             },
-            set: async (data: any) => {
+            set: async (data: object) => {
                 await saveFile(this.colName, id, { id, ...data });
             }
         };
@@ -124,7 +124,7 @@ export class Collection {
 }
 
 export const db = {
-    collection: (name: string) => new Collection(name)
+    collection: <T extends object = Record<string, unknown>>(name: string) => new Collection<T>(name)
 };
 
 export const getIsMock = () => false;
@@ -150,7 +150,7 @@ export const MessageStore = {
 /**
  * Legacy wrapper for tool_executor.ts
  */
-export async function saveKnowledge(userId: string, data: any) {
+export async function saveKnowledge(userId: string, data: object) {
   // Use collection to avoid overwriting previous knowledge
   return await db.collection("knowledge").add({ ...data, userId });
 }

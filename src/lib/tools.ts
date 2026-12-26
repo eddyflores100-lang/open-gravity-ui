@@ -25,7 +25,7 @@ export interface KnowledgeEntry {
 
 export async function saveKnowledge(entry: Omit<KnowledgeEntry, 'id' | 'createdAt' | 'updatedAt'>) {
     const now = new Date();
-    return await db.collection('knowledge').add({
+    return await db.collection<KnowledgeEntry>('knowledge').add({
         ...entry,
         createdAt: now,
         updatedAt: now
@@ -34,11 +34,11 @@ export async function saveKnowledge(entry: Omit<KnowledgeEntry, 'id' | 'createdA
 
 export async function searchKnowledge(query: string, limit = 10): Promise<KnowledgeEntry[]> {
     const words = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-    const snap = await db.collection('knowledge').get();
+    const snap = await db.collection<KnowledgeEntry>('knowledge').get();
 
     return snap.docs
-        .map((doc: any) => ({ ...doc.data() } as KnowledgeEntry))
-        .filter((entry: any) => {
+        .map((doc) => doc.data()).filter((entry): entry is KnowledgeEntry => entry !== null)
+        .filter((entry) => {
             const text = `${entry.title} ${entry.content} ${entry.tags.join(' ')}`.toLowerCase();
             return words.length === 0 || words.some(w => text.includes(w));
         })
@@ -47,20 +47,20 @@ export async function searchKnowledge(query: string, limit = 10): Promise<Knowle
 }
 
 export async function getAllKnowledge(limit = 50): Promise<KnowledgeEntry[]> {
-    const snap = await db.collection('knowledge').get();
+    const snap = await db.collection<KnowledgeEntry>('knowledge').get();
     return snap.docs
-        .map((doc: any) => ({ ...doc.data() } as KnowledgeEntry))
+        .map((doc) => doc.data()).filter((entry): entry is KnowledgeEntry => entry !== null)
         .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
         .slice(0, limit);
 }
 
 export async function deleteKnowledge(id: string) {
-    await db.collection('knowledge').doc(id).delete();
+    await db.collection<KnowledgeEntry>('knowledge').doc(id).delete();
     return { success: true };
 }
 
 export async function updateKnowledge(id: string, updates: Partial<KnowledgeEntry>) {
-    await db.collection('knowledge').doc(id).update({
+    await db.collection<KnowledgeEntry>('knowledge').doc(id).update({
         ...updates,
         updatedAt: new Date()
     });
@@ -84,7 +84,7 @@ export interface CloudFile {
 
 export async function saveFile(name: string, path: string, content: string, mimeType = 'text/plain') {
     const now = new Date();
-    return await db.collection('files').add({
+    return await db.collection<CloudFile>('files').add({
         name,
         path: path || '/',
         content,
@@ -96,16 +96,16 @@ export async function saveFile(name: string, path: string, content: string, mime
 }
 
 export async function readFile(fileId: string): Promise<CloudFile | null> {
-    const doc = await db.collection('files').doc(fileId).get();
+    const doc = await db.collection<CloudFile>('files').doc(fileId).get();
     return doc.exists ? (doc.data() as CloudFile) : null;
 }
 
 export async function listFiles(dirPath = '/'): Promise<Omit<CloudFile, 'content'>[]> {
-    const snap = await db.collection('files').get();
+    const snap = await db.collection<CloudFile>('files').get();
     return snap.docs
-        .map((doc: any) => doc.data())
-        .filter((f: any) => f.path === dirPath)
-        .map((f: any) => ({
+        .map((doc) => doc.data()).filter((f): f is CloudFile => f !== null)
+        .filter((f) => f.path === dirPath)
+        .map((f) => ({
             id: f.id,
             name: f.name,
             path: f.path,
@@ -117,7 +117,7 @@ export async function listFiles(dirPath = '/'): Promise<Omit<CloudFile, 'content
 }
 
 export async function deleteFile(fileId: string) {
-    await db.collection('files').doc(fileId).delete();
+    await db.collection<CloudFile>('files').doc(fileId).delete();
     return { success: true };
 }
 
@@ -141,7 +141,7 @@ export interface CronJob {
 
 export async function createCronJob(job: Omit<CronJob, 'id' | 'createdAt' | 'lastRun' | 'nextRun' | 'runCount' | 'lastResult'>) {
     const now = new Date();
-    return await db.collection('cron_jobs').add({
+    return await db.collection<CronJob>('cron_jobs').add({
         ...job,
         createdAt: now,
         lastRun: null,
@@ -152,22 +152,22 @@ export async function createCronJob(job: Omit<CronJob, 'id' | 'createdAt' | 'las
 }
 
 export async function listCronJobs(): Promise<CronJob[]> {
-    const snap = await db.collection('cron_jobs').get();
-    return snap.docs.map((doc: any) => doc.data() as CronJob);
+    const snap = await db.collection<CronJob>('cron_jobs').get();
+    return snap.docs.map((doc) => doc.data()).filter((job): job is CronJob => job !== null);
 }
 
 export async function toggleCronJob(id: string, enabled: boolean) {
-    await db.collection('cron_jobs').doc(id).update({ enabled });
+    await db.collection<CronJob>('cron_jobs').doc(id).update({ enabled });
     return { success: true };
 }
 
 export async function deleteCronJob(id: string) {
-    await db.collection('cron_jobs').doc(id).delete();
+    await db.collection<CronJob>('cron_jobs').doc(id).delete();
     return { success: true };
 }
 
 export async function updateFile(id: string, content: string) {
-    await db.collection('files').doc(id).update({
+    await db.collection<CloudFile>('files').doc(id).update({
         content,
         sizeBytes: Buffer.byteLength(content, 'utf-8'),
         updatedAt: new Date()
@@ -177,10 +177,10 @@ export async function updateFile(id: string, content: string) {
 
 export async function markCronJobRun(id: string, result: string) {
     const now = new Date();
-    const doc = await db.collection('cron_jobs').doc(id).get();
+    const doc = await db.collection<CronJob>('cron_jobs').doc(id).get();
     const data = doc.data();
     if (data) {
-        await db.collection('cron_jobs').doc(id).update({
+        await db.collection<CronJob>('cron_jobs').doc(id).update({
             lastRun: now,
             runCount: (data.runCount || 0) + 1,
             lastResult: result
@@ -204,7 +204,7 @@ export interface Skill {
 
 export async function installSkill(skill: Omit<Skill, 'id' | 'installedAt' | 'status'>) {
     const now = new Date();
-    return await db.collection('skills').add({
+    return await db.collection<Skill>('skills').add({
         ...skill,
         status: 'active',
         installedAt: now
@@ -212,21 +212,21 @@ export async function installSkill(skill: Omit<Skill, 'id' | 'installedAt' | 'st
 }
 
 export async function listSkills(): Promise<Skill[]> {
-    const snap = await db.collection('skills').get();
-    return snap.docs.map((doc: any) => doc.data() as Skill);
+    const snap = await db.collection<Skill>('skills').get();
+    return snap.docs.map((doc) => doc.data()).filter((skill): skill is Skill => skill !== null);
 }
 
 export async function deleteSkill(id: string) {
-    await db.collection('skills').doc(id).delete();
+    await db.collection<Skill>('skills').doc(id).delete();
     return { success: true };
 }
 
 export async function getAgentStats() {
     const [know, file, cron, skill] = await Promise.all([
-        db.collection('knowledge').get(),
-        db.collection('files').get(),
-        db.collection('cron_jobs').get(),
-        db.collection('skills').get()
+        db.collection<KnowledgeEntry>('knowledge').get(),
+        db.collection<CloudFile>('files').get(),
+        db.collection<CronJob>('cron_jobs').get(),
+        db.collection<Skill>('skills').get()
     ]);
     return {
         totalMessages: 0,
@@ -234,6 +234,6 @@ export async function getAgentStats() {
         totalFiles: file.size,
         totalCronJobs: cron.size,
         totalSkills: skill.size,
-        activeCronJobs: cron.docs.filter((d: any) => d.data().enabled).length
+        activeCronJobs: cron.docs.filter((d) => d.data()?.enabled).length
     };
 }

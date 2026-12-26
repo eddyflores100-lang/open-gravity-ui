@@ -124,8 +124,9 @@ async function enforceLLMCall(systemPrompt: string, userPrompt: string): Promise
     });
 
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json() as any;
-    return data.choices[0].message.content || '';
+    const data: { choices?: { message?: { content?: string } }[] } = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    return typeof content === "string" ? content : "";
 }
 
 function extractAndValidateJSON(rawString: string): Omit<FinalPredictionReport, 'synthesizerMetadata'> {

@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     const denied = requireApiKey(req);
     if (denied) return denied;
     try {
-        const body: { type: string; data: any } = await req.json();
+        const body: { type: "lead"; data: Parameters<typeof injectLeadAsNode>[0] } | { type: "file"; data: Parameters<typeof injectFileAsNode>[0] } = await req.json();
         const { type, data } = body;
 
         console.log(`[INGEST] v10 Recibida carga útil: ${type}`);
