@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { runDeepResearch, DeepResearchResult } from './skill_executor';
 import { generateMarketPersonas, MarketPersonas } from './persona_generator';
 import { runMonteCarlo, SimulationResult } from './simulation_runner';
@@ -91,8 +92,8 @@ export async function runPredictionCycle(businessProposal: string, jobId: string
         };
 
         return { success: true, proposal: businessProposal, report, quantPayload, metrics };
-    } catch (e: any) {
-        return { success: false, proposal: businessProposal, error: e.message, metrics };
+    } catch (e) {
+        return { success: false, proposal: businessProposal, error: getErrorMessage(e), metrics };
     }
 }
 

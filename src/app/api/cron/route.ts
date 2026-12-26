@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiKey } from '@/lib/api-auth';
 import { createCronJob, listCronJobs, toggleCronJob, deleteCronJob, markCronJobRun } from '@/lib/tools';
@@ -8,8 +9,8 @@ export async function GET(req: NextRequest) {
     try {
         const jobs = await listCronJobs();
         return NextResponse.json({ jobs });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -26,8 +27,8 @@ export async function POST(req: NextRequest) {
             enabled: body.enabled !== false
         });
         return NextResponse.json(job);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -44,8 +45,8 @@ export async function PUT(req: NextRequest) {
             await markCronJobRun(body.id, body.result || 'Executed');
         }
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -57,7 +58,7 @@ export async function DELETE(req: NextRequest) {
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         await deleteCronJob(id);
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }

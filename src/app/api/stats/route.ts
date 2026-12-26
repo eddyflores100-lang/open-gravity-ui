@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiKey } from '@/lib/api-auth';
 import { getAgentStats } from '@/lib/tools';
@@ -8,7 +9,7 @@ export async function GET(req: NextRequest) {
     try {
         const stats = await getAgentStats();
         return NextResponse.json(stats);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }

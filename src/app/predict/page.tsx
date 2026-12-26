@@ -1,5 +1,6 @@
 'use client';
 
+import { getErrorMessage } from "@/lib/error_utils";
 import React, { useState, useEffect } from 'react';
 import PredictionReport from '@/components/PredictionReport';
 import type { QuantPayload, NarrativePayload } from '@/components/PredictionReport';
@@ -34,9 +35,8 @@ export default function PredictPage() {
                     return next >= PROGRESS_STAGES.length ? prev : next;
                 });
             }, 6000); // Avanza de "log" visual cada 6 segundos
-        } else {
-            setProgressIndex(0);
         }
+        // The start event resets progress; a stopped simulation needs no second reset.
         return () => clearInterval(interval);
     }, [isLoading]);
 
@@ -63,9 +63,9 @@ export default function PredictPage() {
                     const intervalMs = Math.min(3000 * attempt, 15000);
                     setTimeout(doPoll, intervalMs);
                 }
-            } catch (err: any) {
+            } catch (err) {
                 console.error("Polling Error:", err);
-                setErrorData(err.message || 'Pérdida de conexión con el Orquestador Asíncrono.');
+                setErrorData(getErrorMessage(err, 'Pérdida de conexión con el Orquestador Asíncrono.'));
                 setIsLoading(false);
             }
         };
@@ -104,9 +104,9 @@ export default function PredictPage() {
                 throw new Error(res.error || 'Fallo de Inicialización. No se recuperó Job ID.');
             }
 
-        } catch (err: any) {
+        } catch (err) {
             console.error("Predict Error:", err);
-            setErrorData(err.message || 'Error de conexión catastrófico con OpenGravity Matrix.');
+            setErrorData(getErrorMessage(err, 'Error de conexión catastrófico con OpenGravity Matrix.'));
             setIsLoading(false);
         }
     };

@@ -1,3 +1,4 @@
+import { getErrorMessage, isErrorNamed } from "@/lib/error_utils";
 /**
  * OpenGravity v10 — Stateless MCP HTTP Adapter (Vercel Optimized)
  */
@@ -42,11 +43,11 @@ export async function callMCPTool(
         return typeof data.result === "string"
             ? data.result
             : JSON.stringify(data.result);
-    } catch (err: any) {
-        if (err.name === "AbortError") {
+    } catch (err) {
+        if (isErrorNamed(err, "AbortError")) {
             return `[MCP Timeout] El servidor ${server.id} tardó demasiado. Reintentando en el próximo turno.`;
         }
-        return `[MCP Error] ${err.message}`;
+        return `[MCP Error] ${getErrorMessage(err)}`;
     } finally {
         clearTimeout(timeout);
     }

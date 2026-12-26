@@ -1,3 +1,4 @@
+import { getErrorMessage } from "@/lib/error_utils";
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiKey } from '@/lib/api-auth';
 import { saveFile, readFile, listFiles, deleteFile, updateFile } from '@/lib/tools';
@@ -15,8 +16,8 @@ export async function GET(req: NextRequest) {
         const dir = req.nextUrl.searchParams.get('path') || '/';
         const files = await listFiles(dir);
         return NextResponse.json({ files });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -32,8 +33,8 @@ export async function POST(req: NextRequest) {
             body.mimeType || 'text/plain'
         );
         return NextResponse.json(result);
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -45,8 +46,8 @@ export async function PUT(req: NextRequest) {
         if (!body.id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         await updateFile(body.id, body.content);
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }
 
@@ -58,7 +59,7 @@ export async function DELETE(req: NextRequest) {
         if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
         await deleteFile(id);
         return NextResponse.json({ success: true });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e) {
+        return NextResponse.json({ error: getErrorMessage(e) }, { status: 500 });
     }
 }

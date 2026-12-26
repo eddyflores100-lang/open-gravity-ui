@@ -17,7 +17,7 @@ export type Skill = {
 export async function loadSkills(): Promise<Skill[]> {
     try {
         const snap = await db.collection('skills').get();
-        return snap.docs.map((doc: any) => doc.data() as Skill).filter((s) => s.enabled);
+        return snap.docs.map((doc) => doc.data() as Skill).filter((s) => s.enabled);
     } catch {
         return [];
     }

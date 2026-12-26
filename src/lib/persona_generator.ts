@@ -45,7 +45,7 @@ function randomNormal(mean: number, stdDev: number): number {
     let u = 0, v = 0;
     while (u === 0) u = Math.random();
     while (v === 0) v = Math.random();
-    let num = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    const num = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     return mean + (num * stdDev);
 }
 
@@ -84,8 +84,8 @@ export async function generateMarketPersonas(
     const params = await fetchMarketParameters(proposal, research);
 
     const clients: ClientPersona[] = [];
-    const traits = params.populationParameters.traitsWeights.map((t: any) => t.trait);
-    const weights = params.populationParameters.traitsWeights.map((t: any) => t.weight);
+    const traits = params.populationParameters.traitsWeights.map((t: {trait: string}) => t.trait);
+    const weights = params.populationParameters.traitsWeights.map((t: {weight: number}) => t.weight);
 
     for (let i = 0; i < populationSize; i++) {
         const M = params.populationParameters.buyingPower.mean;
